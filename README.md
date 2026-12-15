@@ -4,7 +4,7 @@
 
 Singular Value Decomposition (SVD) implemented, tested and applied twice: to **image compression**
 (Phase 1) and to a **matrix-factorization recommender** on MovieLens 100K, trained with SGD
-(Phase 2) and with alternating least squares (Phase 4). The emphasis is
+(Phase 2) and with alternating least squares (Phase 3). The emphasis is
 on understanding and verifying the mathematics: algorithms are written in NumPy without library
 SVD or recommender packages, checked against theory, and evaluated with the limits stated.
 
@@ -48,8 +48,8 @@ SVD or recommender packages, checked against theory, and evaluated with the limi
   movie, predictions shrink toward the mean for extreme ratings, and "hard" movies are mostly
   polarising ones (correlation 0.80 between per-movie RMSE and rating spread).
 
-**Phase 4: alternating least squares** (same data, split and objective as Phase 2; details in
-[Phase 4/README.md](Phase%204/README.md))
+**Phase 3: alternating least squares** (same data, split and objective as Phase 2; details in
+[Phase 3/README.md](Phase%203/README.md))
 
 | Model | Random 80/20 split | Official u1–u5 folds |
 |---|---|---|
@@ -58,7 +58,7 @@ SVD or recommender packages, checked against theory, and evaluated with the limi
 
 - Fixing one side turns every user (and movie) into a ridge regression with a closed-form solution,
   `p_u = (Q_uᵀ Q_u + λ n_u I)⁻¹ Q_uᵀ r_u`, derived by hand
-  ([derivation note](Phase%204/phase4_derivation.pdf)); the matrix is positive definite for `λ > 0`.
+  ([derivation note](Phase%203/phase3_derivation.pdf)); the matrix is positive definite for `λ > 0`.
 - Biased ALS matches biased SGD (0.9122 vs 0.9123 averaged over three seeds) and is 7 to 10 times
   faster in wall time here, with no learning rate and a loss that never increases.
 - The remaining gap in the plain model is early stopping: run long enough at the same `λ`, SGD
@@ -73,13 +73,13 @@ Phase 1/   truncated SVD, colour, power iteration / deflation / randomized SVD, 
 Phase 2/   MovieLens loading and baselines, biased MF with SGD, error analysis
            recsys_data.py, mf_sgd.py, test_*.py (34 tests), explore.ipynb, figures/,
            phase2_derivation.pdf / .tex, README.md
-Phase 4/   alternating least squares (plain and biased), compared with the Phase 2 SGD models
+Phase 3/   alternating least squares (plain and biased), compared with the Phase 2 SGD models
            als.py, test_als.py (24 tests), explore.ipynb, explore_biased.ipynb,
-           phase4_derivation.pdf / .tex, README.md
+           phase3_derivation.pdf / .tex, README.md
 ```
 
 Phase 2 reuses `randomized_svd` from Phase 1 in its zero-filled-SVD demonstration
-(`sys.path.append("../Phase 1")` in the notebook), and the Phase 4 notebooks and tests use the Phase 2
+(`sys.path.append("../Phase 1")` in the notebook), and the Phase 3 notebooks and tests use the Phase 2
 code and data (`../Phase 2`), so keep the folders side by side.
 
 ## Quick start
@@ -92,10 +92,10 @@ cd "Phase 1" && pytest -q                      # 74 tests
 cd "../Phase 2"
 curl -O https://files.grouplens.org/datasets/movielens/ml-100k.zip && unzip ml-100k.zip
 pytest -q                                      # 34 tests
-cd "../Phase 4" && pytest -q                   # 24 tests
+cd "../Phase 3" && pytest -q                   # 24 tests
 ```
 
-Then open `explore.ipynb` in any phase folder (Phase 4 also has `explore_biased.ipynb`). Tested with Python 3.11.
+Then open `explore.ipynb` in any phase folder (Phase 3 also has `explore_biased.ipynb`). Tested with Python 3.11.
 
 ## Limitations
 

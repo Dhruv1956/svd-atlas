@@ -1,5 +1,5 @@
 """
-Phase 4: matrix factorization trained by ALS (alternating least squares).
+Phase 3: matrix factorization trained by ALS (alternating least squares).
 
 Model (ratings centred by the training mean mu), the same as Phase 2 without biases:
 

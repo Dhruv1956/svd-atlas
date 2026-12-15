@@ -13,7 +13,6 @@ __pycache__/
 # --- not part of the repository ---
 Claude outputs/
 Phase 0/
-Phase 3/
 Phase 1/svd_compress_starter.py
 
 # --- LaTeX build files (keep the .tex and the final .pdf) ---

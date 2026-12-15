@@ -1,4 +1,4 @@
-# Phase 4: Alternating least squares on MovieLens 100K
+# Phase 3: Alternating least squares on MovieLens 100K
 
 The Phase 2 recommender, trained with **alternating least squares (ALS)** instead of SGD. Fixing one
 side of the factorization turns each user (and each movie) into a small ridge regression with a
@@ -94,7 +94,7 @@ ones to `Q_u`, subtract the item biases from the target, and use a diagonal pena
 
 **Cost.** `O(|Ω| k² + (m + n) k³)` per sweep; every user (movie) is independent, so each half-step is
 trivially parallel. The full derivation, with the invertibility argument and the failure at `λ = 0`,
-is in [`phase4_derivation.pdf`](phase4_derivation.pdf).
+is in [`phase3_derivation.pdf`](phase3_derivation.pdf).
 
 ## Implementation
 
@@ -171,7 +171,7 @@ This is one seed and one validation slice of about 8,000 ratings.
 
 ```bash
 conda activate svdproj
-cd "Phase 4"                # keep the Phase 2 folder (code and ml-100k/) next to this one
+cd "Phase 3"                # keep the Phase 2 folder (code and ml-100k/) next to this one
 pytest -q                   # 24 tests
 ```
 
@@ -179,7 +179,7 @@ Then run `explore.ipynb` (plain ALS vs SGD, the hyperparameter selection, the fi
 `explore_biased.ipynb` (biased ALS vs SGD). `ml-100k/` is not included and must not be redistributed
 (MovieLens licence); see [Phase 2](../Phase%202/README.md#reproducing).
 
-Files: `als.py`, `test_als.py`, `explore.ipynb`, `explore_biased.ipynb`, `phase4_derivation.tex`
+Files: `als.py`, `test_als.py`, `explore.ipynb`, `explore_biased.ipynb`, `phase3_derivation.tex`
 and `.pdf`.
 
 ## References
