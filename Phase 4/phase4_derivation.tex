@@ -1,0 +1,257 @@
+\documentclass[12pt]{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{mathpazo}
+\usepackage{amsmath,amssymb}
+\usepackage{setspace}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage[colorlinks=true,linkcolor=NavyBlue,urlcolor=NavyBlue]{hyperref}
+
+\setstretch{1.3}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\definecolor{head}{HTML}{1F4E79}
+\titleformat{\section}{\Large\bfseries\color{head}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{head}}{\thesubsection}{0.6em}{}
+
+\newtcolorbox{result}{colback=head!6,colframe=head,boxrule=0.9pt,arc=2pt,
+  left=8pt,right=8pt,top=4pt,bottom=4pt}
+\newtcolorbox{remark}[1][]{colback=orange!6,colframe=orange!70!black,boxrule=0.7pt,arc=2pt,
+  left=8pt,right=8pt,top=4pt,bottom=4pt,#1}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\p}{\mathbf{p}}
+\newcommand{\q}{\mathbf{q}}
+\newcommand{\Id}{I}
+\DeclareMathOperator{\rank}{rank}
+
+\title{\color{head}\textbf{Alternating least squares for matrix factorization:\\ derivation of the update}}
+\author{Dhruva R M Upadhyaya \\ \small SVD Atlas, Phase 4 (MovieLens 100K)}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{tcolorbox}[colback=gray!8,colframe=gray!60,boxrule=0.5pt,arc=2pt]
+\textbf{Provenance.} Sections 3 to 5 are my own hand derivation of the user update (the scalar case,
+the matrix expansion, the gradient, the normal equations and the invertibility argument),
+written with guidance on notation and checked by computer (Section 9).
+Sections 6 to 8 ($\dagger$) were added while typesetting: they follow from the same formulas
+but were not part of the handwritten work.
+\end{tcolorbox}
+
+\section{Model and objective}
+
+Let $\Omega$ be the set of observed pairs $(u,i)$, $n_u=|\{i:(u,i)\in\Omega\}|$ the number of ratings of user $u$,
+and $m_i=|\{u:(u,i)\in\Omega\}|$ the number of ratings of movie $i$. With the training mean $\mu$ the plain model is
+\[
+\hat r_{ui}=\mu+\p_u^{\top}\q_i,\qquad \p_u,\q_i\in\R^k .
+\]
+From now on $r_{ui}$ denotes the \emph{centred} rating $r_{ui}-\mu$. The per-rating loss of Phase 2 is
+\[
+\ell_{ui}=\left(r_{ui}-\p_u^{\top}\q_i\right)^{2}+\lambda\left(\|\p_u\|^{2}+\|\q_i\|^{2}\right).
+\]
+Summing over $\Omega$, the vector $\p_u$ is penalised once for each of the $n_u$ ratings of user $u$, and $\q_i$ once for each of its $m_i$ ratings:
+\begin{result}
+\[
+\mathcal L(P,Q)=\sum_{(u,i)\in\Omega}\left(r_{ui}-\p_u^{\top}\q_i\right)^{2}
++\lambda\left(\sum_{u}n_u\,\|\p_u\|^{2}+\sum_{i}m_i\,\|\q_i\|^{2}\right).
+\]
+\end{result}
+This is exactly the objective minimised by the Phase 2 SGD, so ALS and SGD can be compared on equal terms.
+
+\section{Fixing one side: the problem separates}
+
+Hold $Q$ fixed. The terms of $\mathcal L$ that involve $P$ split into one group per user:
+\[
+\mathcal L(P,Q)=\sum_{u}J_u(\p_u)+\text{(terms in }Q\text{ only)},
+\qquad
+J_u(\p)=\sum_{i\in\Omega_u}\left(r_{ui}-\p^{\top}\q_i\right)^{2}+\lambda\,n_u\,\|\p\|^{2},
+\]
+where $\Omega_u$ is the set of movies rated by $u$. The $J_u$ share no variables, so each user is an independent
+regularised least-squares problem. The same holds for each movie when $P$ is fixed.
+
+\section{Scalar warm-up ($k=1$)}
+
+For $k=1$ the vectors are numbers and
+\[
+J(p)=\sum_{i\in\Omega_u}\left(r_i-p\,q_i\right)^{2}+\lambda\,n_u\,p^{2}.
+\]
+Differentiating term by term,
+\[
+\frac{dJ}{dp}=-2\sum_{i}q_i\left(r_i-p\,q_i\right)+2\lambda\,n_u\,p .
+\]
+Setting this to zero and collecting the terms in $p$,
+\[
+p\left(\sum_i q_i^{2}+\lambda\,n_u\right)=\sum_i q_i r_i .
+\]
+\begin{result}
+\[
+p=\frac{\sum_i q_i r_i}{\sum_i q_i^{2}+\lambda\,n_u}.
+\]
+\end{result}
+\textbf{Worked example.} $q=(1,2,3)$, $r=(2,4,5)$, $\lambda=0.1$, $n_u=3$:
+\[
+\sum_i q_i r_i=2+8+15=25,\qquad \sum_i q_i^{2}=1+4+9=14,\qquad \lambda n_u=0.3,
+\]
+\[
+p=\frac{25}{14.3}\approx 1.7483 .
+\]
+
+\Needspace{10\baselineskip}
+\section{Matrix derivation}
+
+Let $i_1,\dots,i_{n_u}$ be the movies rated by user $u$. Stack their vectors and ratings:
+\[
+Q_u=\begin{bmatrix}\q_{i_1}^{\top}\\ \vdots\\ \q_{i_{n_u}}^{\top}\end{bmatrix}\in\R^{n_u\times k},
+\qquad
+r_u=\begin{bmatrix}r_{u i_1}\\ \vdots\\ r_{u i_{n_u}}\end{bmatrix}\in\R^{n_u}.
+\]
+The $j$-th entry of $r_u-Q_u\p$ is $r_{ui_j}-\q_{i_j}^{\top}\p$, so the sum of squares in $J_u$ is a squared norm:
+\[
+J_u(\p)=\|r_u-Q_u\p\|^{2}+\lambda\,n_u\,\|\p\|^{2}.
+\]
+
+\subsection{Expansion}
+
+Using $(r_u-Q_u\p)^{\top}=r_u^{\top}-\p^{\top}Q_u^{\top}$, the product has four terms:
+\[
+\|r_u-Q_u\p\|^{2}=r_u^{\top}r_u-\p^{\top}Q_u^{\top}r_u-r_u^{\top}Q_u\p+\p^{\top}Q_u^{\top}Q_u\,\p .
+\]
+The two middle terms are numbers, and each is the transpose of the other, so they are equal:
+\[
+r_u^{\top}Q_u\p=\left(r_u^{\top}Q_u\p\right)^{\top}=\p^{\top}Q_u^{\top}r_u .
+\]
+Hence, with
+\[
+b=Q_u^{\top}r_u\in\R^{k},\qquad A=Q_u^{\top}Q_u\in\R^{k\times k},
+\]
+\[
+J_u(\p)=r_u^{\top}r_u-2\,b^{\top}\p+\p^{\top}A\,\p+\lambda\,n_u\,\p^{\top}\p .
+\]
+The matrix $A$ is symmetric: $A^{\top}=Q_u^{\top}\left(Q_u^{\top}\right)^{\top}=Q_u^{\top}Q_u=A$.
+
+\subsection{Gradient and normal equations}
+
+With $\nabla(b^{\top}\p)=b$, $\nabla(\p^{\top}A\p)=2A\p$ for symmetric $A$, and $\nabla(\p^{\top}\p)=2\p$,
+\[
+\nabla_{\p}J_u=-2b+2A\p+2\lambda\,n_u\,\p .
+\]
+Setting it to zero and writing $\lambda n_u\p=\lambda n_u\Id\,\p$ so that $\p$ can be factored out on the right:
+\[
+\left(A+\lambda\,n_u\Id\right)\p=b .
+\]
+A matrix cannot be divided by, so multiply on the left by the inverse of the bracket (its existence is shown in Section 5):
+\begin{result}
+\[
+\p_u=\left(Q_u^{\top}Q_u+\lambda\,n_u\,\Id\right)^{-1}Q_u^{\top}r_u .
+\]
+\end{result}
+\textbf{Check against the scalar case.} For $k=1$: $Q_u^{\top}Q_u=\sum_i q_i^{2}$, $Q_u^{\top}r_u=\sum_i q_ir_i$ and $\Id=1$,
+which reproduces the formula of Section 3.
+
+\Needspace{12\baselineskip}
+\section{The matrix is invertible}
+
+Let $M=Q_u^{\top}Q_u+\lambda\,n_u\Id$. For any $z\in\R^{k}$,
+\[
+z^{\top}M z=z^{\top}Q_u^{\top}Q_u z+\lambda\,n_u\,z^{\top}z=\|Q_uz\|^{2}+\lambda\,n_u\|z\|^{2}.
+\]
+The first term is $\ge 0$. For $\lambda>0$, $n_u\ge1$ and $z\neq0$ the second is $>0$, so
+\[
+z^{\top}Mz>0\quad\text{for all }z\neq0 .
+\]
+If $Mz=0$ for some $z\neq0$, then $z^{\top}Mz=0$, a contradiction. So $Mz=0$ only for $z=0$,
+the columns of $M$ are linearly independent, and $M$ is invertible. In fact $M$ is symmetric positive definite.
+\begin{result}
+For $\lambda>0$ the normal equations have exactly one solution, for every user, however few ratings the user has.
+\end{result}
+
+\subsection{What fails at $\lambda=0$}
+
+Take $n_u=1$, $k=2$, $Q_u=\begin{bmatrix}1&2\end{bmatrix}$. Then
+\[
+Q_u^{\top}Q_u=\begin{bmatrix}1&2\\2&4\end{bmatrix},\qquad \det\left(Q_u^{\top}Q_u\right)=0 .
+\]
+The vector $z=(-2,1)^{\top}$ satisfies $Q_uz=0$, so
+\[
+z^{\top}\left(Q_u^{\top}Q_u\right)z=\|Q_uz\|^{2}=0 .
+\]
+The strict inequality came entirely from the term $\lambda n_u\|z\|^{2}$, which is absent at $\lambda=0$.
+With $\lambda>0$ the same vector gives $z^{\top}Mz=0+\lambda\cdot1\cdot5=5\lambda>0$.
+In general $\rank(Q_u^{\top}Q_u)=\rank(Q_u)\le\min(n_u,k)$, so for $n_u<k$ the matrix is singular and
+$Q_u^{\top}Q_u\p=Q_u^{\top}r_u$ has infinitely many solutions (here a whole line, $p_1+2p_2=\text{const}$).
+The penalty $\lambda n_u\Id$ is what selects one of them.
+
+\Needspace{10\baselineskip}
+\section{The movie step and the sweep ($\dagger$)}
+
+With $P$ fixed, the identical derivation applies to every movie. Let $P_i\in\R^{m_i\times k}$ stack the vectors of the users who rated movie $i$ and $r_i$ their ratings:
+\begin{result}
+\[
+\q_i=\left(P_i^{\top}P_i+\lambda\,m_i\,\Id\right)^{-1}P_i^{\top}r_i .
+\]
+\end{result}
+One \emph{sweep} solves all users with $Q$ fixed, then all movies with the \emph{new} $P$. Each half-step is the exact minimiser of $\mathcal L$ over its block, so
+\[
+\mathcal L(P^{t+1},Q^{t})\le\mathcal L(P^{t},Q^{t}),\qquad
+\mathcal L(P^{t+1},Q^{t+1})\le\mathcal L(P^{t+1},Q^{t}),
+\]
+and since $\mathcal L\ge0$ the sequence of loss values converges. This is verified in the tests.
+
+\begin{remark}
+\textbf{Limits of this argument.} $\mathcal L$ is convex in $P$ alone and in $Q$ alone, but not jointly:
+for $k=1$ and a single rating, $(r-pq)^{2}$ has a saddle at $(0,0)$ when $r\neq0$.
+A convergent loss sequence therefore does not by itself prove convergence to a global minimiser.
+The saddle is also why $Q=0$ is a bad initialisation: it gives $\p_u=0$ and then $\q_i=0$ again, and the factors never move.
+\end{remark}
+
+\section{Adding biases ($\dagger$)}
+
+For $\hat r_{ui}=\mu+b_u+b_i+\p_u^{\top}\q_i$ with penalty $\lambda$ on the factors and $\lambda_b$ on the biases
+(the objective of the Phase 2 biased SGD), fix $Q$ and the item biases $b_i$. For user $u$ the unknown is $x=(\p,b_u)\in\R^{k+1}$.
+Append a column of ones to $Q_u$ and subtract the item biases from the target:
+\[
+F_u=\begin{bmatrix}Q_u&\mathbf 1\end{bmatrix}\in\R^{n_u\times(k+1)},\qquad
+y_u=r_u-\left(b_{i_1},\dots,b_{i_{n_u}}\right)^{\top}.
+\]
+Then $r_u-Q_u\p-b_u\mathbf 1-\left(b_{i_j}\right)_j=y_u-F_ux$, and the loss is
+\[
+J_u(x)=\|y_u-F_ux\|^{2}+n_u\,x^{\top}D\,x,\qquad D=\operatorname{diag}(\underbrace{\lambda,\dots,\lambda}_{k},\lambda_b).
+\]
+The gradient steps of Section 4 are unchanged, with $D$ in place of $\lambda\Id$:
+\begin{result}
+\[
+\begin{bmatrix}\p_u\\ b_u\end{bmatrix}=\left(F_u^{\top}F_u+n_u\,D\right)^{-1}F_u^{\top}y_u .
+\]
+\end{result}
+Movies are symmetric, with $F_i=\begin{bmatrix}P_i&\mathbf 1\end{bmatrix}$ and the \emph{new} user biases subtracted.
+The matrix is still positive definite when $\lambda_b=0$:
+$z^{\top}(F_u^{\top}F_u+n_uD)z=\|F_uz\|^{2}+n_u\lambda\|z_{1:k}\|^{2}$ vanishes only if $z_{1:k}=0$ and then $F_uz=z_{k+1}\mathbf1=0$, so $z=0$.
+
+If $Q=0$ and all $b_i=0$, the factor block of $F_u^{\top}y_u$ is zero, so $\p_u=0$, while $b_u$ is the shrunken mean residual of user $u$:
+the factors stay frozen but the biases still move, exactly as in the SGD saddle analysis of Phase 2.
+
+\section{Cost ($\dagger$)}
+
+For one user, forming $Q_u^{\top}Q_u$ costs $O(n_uk^{2})$ and the $k\times k$ solve $O(k^{3})$. Summing over users and movies:
+\[
+O\!\left(|\Omega|\,k^{2}+(m+n)\,k^{3}\right)\ \text{per sweep},
+\]
+where $m,n$ are the numbers of users and movies. Every user (movie) is independent, so each half-step parallelises trivially.
+For MovieLens 100K with $k=20$, 20 sweeps took $1.04$\,s (plain) and $1.66$\,s (biased) on a MacBook Air,
+including the loss and RMSE evaluation after every sweep; 24 epochs of SGD took $10.9$\,s and $12.3$\,s.
+
+\section{Numerical check}
+
+The user formula was tested for $n_u=6$, $k=3$, $\lambda=0.1$ with random $Q_u$, $r_u$.
+At the computed $\p_u$ the finite-difference gradient of $J_u$ (central differences, $h=10^{-6}$) had norm $1.59\times10^{-8}$,
+and the smallest value of $J_u(\p_u+\delta)-J_u(\p_u)$ over $1000$ random perturbations $\delta$ of size $10^{-2}$ was $8.5\times10^{-6}>0$.
+The same test rejected a formula without the factor $n_u$ (gradient norm about $6$) and one without the penalty term (about $10$).
+The implementation \texttt{als.py} is covered by 24 unit tests.
+
+\end{document}

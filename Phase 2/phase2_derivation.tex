@@ -1,0 +1,191 @@
+\documentclass[12pt]{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{mathpazo}
+\usepackage{amsmath,amssymb}
+\usepackage{setspace}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage[colorlinks=true,linkcolor=NavyBlue,urlcolor=NavyBlue]{hyperref}
+
+\setstretch{1.3}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\definecolor{head}{HTML}{1F4E79}
+\titleformat{\section}{\Large\bfseries\color{head}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{head}}{\thesubsection}{0.6em}{}
+
+\newtcolorbox{result}{colback=head!6,colframe=head,boxrule=0.9pt,arc=2pt,
+  left=8pt,right=8pt,top=4pt,bottom=4pt}
+\newtcolorbox{remark}[1][]{colback=orange!6,colframe=orange!70!black,boxrule=0.7pt,arc=2pt,
+  left=8pt,right=8pt,top=4pt,bottom=4pt,#1}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\p}{\mathbf{p}}
+\newcommand{\q}{\mathbf{q}}
+
+\title{\color{head}\textbf{Matrix factorization with biases:\\ gradients and SGD updates}}
+\author{Dhruva R M Upadhyaya \\ \small SVD Atlas, Phase 2 (MovieLens 100K)}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{tcolorbox}[colback=gray!8,colframe=gray!60,boxrule=0.5pt,arc=2pt]
+\textbf{Provenance.} Sections 2 and 3 are my own hand derivation (gradients and update rules),
+checked numerically against central finite differences (Section 5). Section 4 ($\dagger$)
+was added while typesetting: it follows from the formulas but was not part of the handwritten derivation.
+\end{tcolorbox}
+
+\section{Model and loss}
+
+Observed ratings are indexed by $\Omega=\{(u,i)\}$. With the training mean $\mu$,
+user bias $b_u$, item bias $b_i$ and latent vectors $\p_u,\q_i\in\R^k$ the prediction is
+\[
+\hat r_{ui} = \mu + b_u + b_i + \p_u^{\top}\q_i .
+\]
+For a single rating $r=r_{ui}$ define the residual
+\[
+e = r - \mu - b_u - b_i - \p^{\top}\q ,
+\]
+and the per-rating regularised loss
+\[
+\ell = e^{2} + \lambda\left(\|\p\|^{2} + \|\q\|^{2} + b_u^{2} + b_i^{2}\right).
+\]
+The training objective is the sum of $\ell$ over $\Omega$.
+
+\Needspace{8\baselineskip}
+\section{Gradients}
+
+\subsection{Gradient with respect to \texorpdfstring{$\p$}{p}}
+
+Fix a coordinate $f\in\{1,\dots,k\}$. Since $\p^{\top}\q=\sum_{g}p_g q_g$,
+\[
+\frac{\partial e}{\partial p_f} = -\,q_f .
+\]
+By the chain rule,
+\[
+\frac{\partial (e^{2})}{\partial p_f} = 2e\,\frac{\partial e}{\partial p_f} = -2e\,q_f ,
+\]
+and
+\[
+\frac{\partial}{\partial p_f}\,\lambda\|\p\|^{2} = 2\lambda\,p_f .
+\]
+The terms $\|\q\|^2,\,b_u^2,\,b_i^2$ do not depend on $\p$. Stacking the $k$ coordinates:
+\begin{result}
+\[
+\nabla_{\p}\,\ell = -2e\,\q + 2\lambda\,\p
+\]
+\end{result}
+
+\subsection{Gradient with respect to \texorpdfstring{$\q$}{q}}
+
+The model is symmetric in $\p$ and $\q$: $\partial e/\partial q_f=-p_f$, hence
+\begin{result}
+\[
+\nabla_{\q}\,\ell = -2e\,\p + 2\lambda\,\q
+\]
+\end{result}
+
+\subsection{Gradients with respect to the biases}
+
+Here $\partial e/\partial b_u=\partial e/\partial b_i=-1$, so
+\begin{result}
+\[
+\frac{\partial \ell}{\partial b_u} = -2e + 2\lambda\,b_u ,
+\qquad
+\frac{\partial \ell}{\partial b_i} = -2e + 2\lambda\,b_i
+\]
+\end{result}
+
+\section{Stochastic gradient descent updates}
+
+Gradient descent with step $\eta$ moves each parameter $\theta$ to $\theta-\eta\,\nabla_\theta\ell$.
+For a small step the first-order Taylor expansion gives
+\[
+\ell(\theta-\eta g) \approx \ell(\theta) - \eta\,\|g\|^{2}, \qquad g=\nabla_\theta \ell ,
+\]
+so the step decreases $\ell$ whenever $g\neq 0$ and $\eta$ is small enough.
+Substituting the gradients of Section 2:
+\begin{align*}
+\p &\leftarrow \p + \eta\left(2e\,\q - 2\lambda\,\p\right) \\
+\q &\leftarrow \q + \eta\left(2e\,\p - 2\lambda\,\q\right) \\
+b_u &\leftarrow b_u + \eta\left(2e - 2\lambda\,b_u\right) \\
+b_i &\leftarrow b_i + \eta\left(2e - 2\lambda\,b_i\right)
+\end{align*}
+All four updates use the \emph{old} values of $\p,\q,b_u,b_i$ and the residual $e$ computed
+before any of them is changed (a simultaneous step).
+
+\subsection{Implementation convention}
+
+The factor $2$ is absorbed into the learning rate: with $\mathtt{lr}=2\eta$,
+\begin{result}
+\begin{align*}
+\p &\leftarrow \p + \mathtt{lr}\,(e\,\q - \lambda\,\p) \\
+\q &\leftarrow \q + \mathtt{lr}\,(e\,\p - \lambda\,\q) \\
+b &\leftarrow b + \mathtt{lr}\,(e - \lambda_b\,b)
+\end{align*}
+\end{result}
+Ratings are visited in a fresh random order each epoch; one pass over $\Omega$ is one epoch.
+
+\section{Consequences of the formulas\texorpdfstring{$^{\dagger}$}{ (added)}}
+
+\subsection{Why zero initialisation freezes \texorpdfstring{$\p,\q$}{p, q} but not the biases}
+
+If $\p=\q=\mathbf 0$, then $\nabla_{\p}\ell=-2e\cdot\mathbf 0+2\lambda\cdot\mathbf 0=\mathbf 0$ and likewise
+$\nabla_{\q}\ell=\mathbf 0$, so the factors never move. The bias gradient $-2e+2\lambda b$
+does not contain $\p$ or $\q$, and at $b=0$ it equals $-2(r-\mu)\neq 0$, so the biases do move.
+
+\subsection{The zero point is a saddle (single-rating illustration)}
+
+Let $e_0=r-\mu-b_u-b_i$ be the residual at $\p=\q=\mathbf 0$. Then $e=e_0-\p^{\top}\q$ and
+\[
+\ell = e_0^{2} - 2e_0\,\p^{\top}\q + (\p^{\top}\q)^{2} + \lambda\|\p\|^{2} + \lambda\|\q\|^{2} + \cdots
+\]
+At $\p=\q=\mathbf 0$ the Hessian in $(\p,\q)$ is
+\[
+H=\begin{pmatrix} 2\lambda I_k & -2e_0 I_k \\ -2e_0 I_k & 2\lambda I_k \end{pmatrix},
+\qquad \text{eigenvalues } 2\lambda \pm 2e_0 .
+\]
+If $|e_0|>\lambda$ one eigenvalue is negative: the point is a saddle, not a minimum, and any
+small random initialisation of $(\p,\q)$ lets descent escape along the negative-curvature direction.
+
+\subsection{Per-rating penalty}
+
+Summing $\ell$ over $\Omega$, user $u$ appears $n_u$ times and item $i$ appears $m_i$ times, so
+the total penalty is
+\[
+\lambda\sum_{u} n_u\|\p_u\|^{2} + \lambda\sum_{i} m_i\|\q_i\|^{2}+\cdots
+\]
+The penalty on a user's vector scales with that user's number of ratings (weighted-$\lambda$
+regularisation, Zhou et al.\ 2008), so the strength of shrinkage relative to the data term is
+the same for every user.
+
+\section{Numerical verification}
+
+Central finite differences, with $h=10^{-6}$,
+\[
+\frac{\ell(\theta+h\,\mathbf e_j)-\ell(\theta-h\,\mathbf e_j)}{2h}
+\]
+were compared with Sections 2.1 and 2.2 on 200 random trials. The largest absolute
+difference was
+\begin{result}
+\[
+\max\left|\text{numerical}-\text{formula}\right| = 2.5\times 10^{-8}
+\]
+\end{result}
+The bias gradients were checked the same way in the test-suite
+(\texttt{test\_mf\_sgd.py}), and a single SGD step was verified to equal
+$\theta_{\text{old}}-\eta\,\nabla\ell$ for all four parameter groups.
+
+\section*{References}
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt]
+\item S.\ Funk, ``Netflix Update: Try This at Home'', 2006 (blog post).
+\item Y.\ Koren, R.\ Bell, C.\ Volinsky, ``Matrix factorization techniques for recommender systems'', \emph{IEEE Computer} 42(8), 2009.
+\item Y.\ Zhou, D.\ Wilkinson, R.\ Schreiber, R.\ Pan, ``Large-scale parallel collaborative filtering for the Netflix Prize'', AAIM 2008.
+\end{itemize}
+
+\end{document}

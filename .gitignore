@@ -1,0 +1,22 @@
+# --- data: MovieLens licence forbids redistribution ---
+ml-100k/
+**/ml-100k/
+*.zip
+
+# --- python / jupyter / OS noise ---
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# --- not part of the repository ---
+Claude outputs/
+Phase 0/
+Phase 3/
+Phase 1/svd_compress_starter.py
+
+# --- LaTeX build files (keep the .tex and the final .pdf) ---
+*.aux
+*.log
+*.out
